@@ -57,74 +57,48 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { is_success: false, error: 'Invalid JSON body' },
+    const body = await request.json();
+
+    if (!body || !Array.isArray(body.data)) {
+      return Response.json(
+        { is_success: false, error: "data must be an array" },
         { status: 400 }
       );
     }
 
-    const { data, file_b64 } = body;
+    const data = body.data;
 
-    if (!Array.isArray(data)) {
-      return NextResponse.json(
-        { is_success: false, error: '"data" must be an array' },
-        { status: 400 }
-      );
-    }
+    const numbers = data.filter((item) => /^-?\d+$/.test(String(item)));
+    const alphabets = data.filter((item) => /^[A-Za-z]$/.test(String(item)));
 
-    // Separate numbers and alphabets
-    const numbers = [];
-    const alphabets = [];
+    const lowercase = alphabets.filter((item) => /^[a-z]$/.test(item));
+    const highest_lowercase_alphabet =
+      lowercase.length > 0 ? [lowercase.sort().reverse()[0]] : [];
 
-    for (const item of data) {
-      const str = String(item);
-      // Number: entire string is a valid integer or decimal
-      if (/^-?\d+(\.\d+)?$/.test(str)) {
-        numbers.push(str);
+    const isPrime = (num) => {
+      const n = Number(num);
+      if (n < 2) return false;
+      for (let i = 2; i <= Math.sqrt(n); i++) {
+        if (n % i === 0) return false;
       }
-      // Alphabet: exactly one letter (upper or lower)
-      else if (/^[A-Za-z]$/.test(str)) {
-        alphabets.push(str);
-      }
-    }
+      return true;
+    };
 
-    // Highest lowercase alphabet (latest in a-z ordering)
-    const lowercaseAlphabets = alphabets.filter(c => /^[a-z]$/.test(c));
-    const highestLowercaseAlphabet =
-      lowercaseAlphabets.length > 0
-        ? [lowercaseAlphabets.sort().reverse()[0]]
-        : [];
-
-    // Prime detection — check all numeric strings
-    const isPrimeFound = numbers.some(n => {
-      const parsed = parseInt(n, 10);
-      return !isNaN(parsed) && isPrime(parsed);
-    });
-
-    // File processing
-    const { file_valid, file_mime_type, file_size_kb } = processFile(file_b64);
-
-    return NextResponse.json({
+    return Response.json({
       is_success: true,
-      user_id: 'piyush_mishra_02032004',
-      email: 'piyushmishra240613@acropolis.in',
-      roll_number: '0827RL243D05',
+      user_id: "piyush_mishra_02032004",
+      email: "piyushmishra240613@acropolis.in",
+      roll_number: "0827RL243D05",
       numbers,
       alphabets,
-      highest_lowercase_alphabet: highestLowercaseAlphabet,
-      is_prime_found: isPrimeFound,
-      file_valid,
-      file_mime_type,
-      file_size_kb,
+      highest_lowercase_alphabet,
+      is_prime_found: numbers.some(isPrime),
+      file_valid: false
     });
-  } catch (err) {
-    return NextResponse.json(
-      { is_success: false, error: 'Internal server error', details: err.message },
-      { status: 500 }
+  } catch (error) {
+    return Response.json(
+      { is_success: false, error: "Invalid JSON body" },
+      { status: 400 }
     );
   }
 }
